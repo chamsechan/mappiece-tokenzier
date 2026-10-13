@@ -1,0 +1,78 @@
+#include "gemma_tokenizer.h"
+#include <unistd.h>
+#include <chrono>
+#include <fstream>
+#include <iostream>
+#include <sstream>
+#include <stdexcept>
+
+static long rss_kib() {
+  std::ifstream f("/proc/self/statm");
+  long total, resident;
+  if (!(f >> total >> resident)) throw std::runtime_error("cannot read /proc/self/statm (Linux required)");
+  return resident * sysconf(_SC_PAGESIZE) / 1024;
+}
+// /proc's VmHWM belongs to this executable's address space. getrusage's
+// ru_maxrss may retain a large pre-exec launcher high-water mark on Linux.
+static long peak_kib() {
+  std::ifstream f("/proc/self/status");
+  std::string line;
+  while (std::getline(f,line)) {
+    if (line.rfind("VmHWM:",0)==0) {
+      std::istringstream values(line.substr(6)); long kib;
+      if (values>>kib) return kib;
+    }
+  }
+  throw std::runtime_error("cannot read VmHWM from /proc/self/status");
+}
+static std::string quote(const std::string& s) {
+  std::string out="\"";
+  const char* hex="0123456789abcdef";
+  for (unsigned char c:s) {
+    if (c=='"' || c=='\\') { out+='\\'; out+=c; }
+    else if (c<32) { out+="\\u00"; out+=hex[c>>4]; out+=hex[c&15]; }
+    else out+=c;
+  }
+  return out+'"';
+}
+int main(int argc, char** argv) {
+  try {
+    std::string dir="models", input; bool bos=true, supplied=false;
+    int repeat=1;
+    for (int i=1;i<argc;++i) {
+      std::string arg=argv[i];
+      auto value=[&]() -> std::string { if (++i>=argc) throw std::invalid_argument("missing value for "+arg); return argv[i]; };
+      if (arg=="--model-dir") dir=value();
+      else if (arg=="--text") { input=value(); supplied=true; }
+      else if (arg=="--no-bos") bos=false;
+      else if (arg=="--repeat") {
+        auto v=value(); size_t end=0; repeat=std::stoi(v,&end);
+        if (end!=v.size() || repeat<1 || repeat>1000000) throw std::invalid_argument("repeat must be 1..1000000");
+      }
+      else if (arg=="--help") {
+        std::cout<<"Usage: gemma-tokenize [--model-dir models] [--text TEXT] [--no-bos] [--repeat N]\nWithout --text, reads up to 256 bytes from stdin until EOF, preserving newlines.\n";
+        return 0;
+      } else throw std::invalid_argument("unknown argument: "+arg);
+    }
+    if (!supplied) { char buffer[257]; std::cin.read(buffer,sizeof(buffer)); input.assign(buffer,static_cast<size_t>(std::cin.gcount())); }
+    if (input.size()>256) throw std::invalid_argument("input exceeds 256 bytes");
+    long before=rss_kib();
+    auto start=std::chrono::steady_clock::now();
+    gemma::Tokenizer tokenizer(dir);
+    double load_ms=std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-start).count();
+    long loaded=rss_kib();
+    start=std::chrono::steady_clock::now();
+    auto ids=tokenizer.encode(input,bos);
+    double first_us=std::chrono::duration<double,std::micro>(std::chrono::steady_clock::now()-start).count();
+    long first=rss_kib();
+    start=std::chrono::steady_clock::now();
+    for (int i=0;i<repeat;++i) ids=tokenizer.encode(input,bos);
+    double mean_us=std::chrono::duration<double,std::micro>(std::chrono::steady_clock::now()-start).count()/repeat;
+    long after=rss_kib(), peak=peak_kib();
+    std::cout<<"{\n  \"input_bytes\": "<<input.size()<<",\n  \"add_bos\": "<<(bos?"true":"false")<<",\n  \"token_count\": "<<ids.size()<<",\n  \"ids\": [";
+    for (size_t i=0;i<ids.size();++i) std::cout<<(i?", ":"")<<ids[i];
+    std::cout<<"],\n  \"tokens\": [";
+    for (size_t i=0;i<ids.size();++i) std::cout<<(i?", ":"")<<quote(tokenizer.piece(ids[i]));
+    std::cout<<"],\n  \"memory_kib\": {\"before_load\": "<<before<<", \"after_load\": "<<loaded<<", \"after_first_encode\": "<<first<<", \"after_repeated_encode\": "<<after<<", \"peak_rss\": "<<peak<<"},\n  \"timing\": {\"load_ms\": "<<load_ms<<", \"first_encode_us\": "<<first_us<<", \"repeat\": "<<repeat<<", \"mean_encode_us\": "<<mean_us<<"}\n}\n";
+  } catch (const std::exception& e) { std::cerr<<"error: "<<e.what()<<'\n'; return 1; }
+}

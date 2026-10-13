@@ -1,0 +1,2 @@
+PASS: 14066 Hugging Face comparisons; 7 invalid inputs rejected
+PASS: CLI JSON, stdin/NUL/newline handling, memory fields and failure exit codes
