@@ -40,7 +40,7 @@ for i,((data,bos),line) in enumerate(zip(requests,lines)):
         assert actual==expected,(data,bos,actual,expected)
 print(f'PASS: {len(requests)-len(invalid)} Hugging Face comparisons; {len(invalid)} invalid inputs rejected')
 # Verify the production executable emits valid JSON and preserves stdin bytes.
-cli = exe.parent/'gemma-tokenize'
+cli = exe.parent/('gemma-tokenize-reference' if exe.name=='tokenizer-reference-driver' else 'gemma-tokenize')
 for data in [b'',b'Hello, world!','你好，世界！'.encode(),b'a'*256,b'a\x00b\n']:
     out=subprocess.run([str(cli)],input=data,capture_output=True,check=True)
     obj=json.loads(out.stdout)

@@ -1,0 +1,47 @@
+{
+  "build": "Release",
+  "repeat": 10000,
+  "units": "KiB (1024 bytes)",
+  "runs": [
+    {
+      "sample": "english",
+      "skip_special_tokens": true,
+      "token_count": 5,
+      "text": "Hello, world!",
+      "output_bytes": 13,
+      "memory_kib": {
+        "before_load": 2964,
+        "after_load": 9948,
+        "after_first_decode": 9948,
+        "after_repeated_decode": 9948,
+        "peak_rss": 9948
+      },
+      "timing": {
+        "load_ms": 18.1707,
+        "first_decode_us": 1.04,
+        "repeat": 10000,
+        "mean_decode_us": 0.0734127
+      }
+    },
+    {
+      "sample": "chinese",
+      "skip_special_tokens": true,
+      "token_count": 5,
+      "text": "你好，世界！",
+      "output_bytes": 18,
+      "memory_kib": {
+        "before_load": 2964,
+        "after_load": 9948,
+        "after_first_decode": 9948,
+        "after_repeated_decode": 9948,
+        "peak_rss": 9948
+      },
+      "timing": {
+        "load_ms": 18.0958,
+        "first_decode_us": 2.84,
+        "repeat": 10000,
+        "mean_decode_us": 0.0974129
+      }
+    }
+  ]
+}

@@ -1,0 +1,133 @@
+{
+  "platform": "Linux-7.0.0-1012-oracle-aarch64-with-glibc2.39",
+  "repeat": 10000,
+  "model_dir": "/home/ubuntu/project/gemma-270m-tokenizer/models",
+  "encode": {
+    "compact": {
+      "input_bytes": 13,
+      "add_bos": true,
+      "token_count": 4,
+      "ids": [
+        2,
+        144626,
+        147224,
+        236888
+      ],
+      "tokens": [
+        "<bos>",
+        "你好",
+        "▁Gemma",
+        "!"
+      ],
+      "memory_kib": {
+        "before_load": 3092,
+        "after_load": 10012,
+        "after_first_encode": 10024,
+        "after_repeated_encode": 10024,
+        "peak_rss": 10024
+      },
+      "timing": {
+        "load_ms": 17.8602,
+        "first_encode_us": 13.16,
+        "repeat": 10000,
+        "mean_encode_us": 0.68481
+      }
+    },
+    "reference": {
+      "input_bytes": 13,
+      "add_bos": true,
+      "token_count": 4,
+      "ids": [
+        2,
+        144626,
+        147224,
+        236888
+      ],
+      "tokens": [
+        "<bos>",
+        "你好",
+        "▁Gemma",
+        "!"
+      ],
+      "memory_kib": {
+        "before_load": 3696,
+        "after_load": 56452,
+        "after_first_encode": 56456,
+        "after_repeated_encode": 56456,
+        "peak_rss": 56456
+      },
+      "timing": {
+        "load_ms": 127.609,
+        "first_encode_us": 30.36,
+        "repeat": 10000,
+        "mean_encode_us": 2.95831
+      }
+    }
+  },
+  "decode": {
+    "compact": {
+      "skip_special_tokens": true,
+      "token_count": 4,
+      "text": "你好 Gemma!",
+      "output_bytes": 13,
+      "memory_kib": {
+        "before_load": 2960,
+        "after_load": 9944,
+        "after_first_decode": 9944,
+        "after_repeated_decode": 9944,
+        "peak_rss": 9944
+      },
+      "timing": {
+        "load_ms": 18.2336,
+        "first_decode_us": 1.24,
+        "repeat": 10000,
+        "mean_decode_us": 0.0654087
+      }
+    },
+    "reference": {
+      "skip_special_tokens": true,
+      "decoder": "huggingface_compatible",
+      "token_count": 4,
+      "text": "你好 Gemma!",
+      "output_bytes": 13,
+      "memory_kib": {
+        "before_load": 3628,
+        "after_load": 56444,
+        "after_first_decode": 56444,
+        "after_repeated_decode": 56444,
+        "peak_rss": 56444
+      },
+      "timing": {
+        "load_ms": 126.252,
+        "first_decode_us": 8.28,
+        "repeat": 10000,
+        "mean_decode_us": 0.433296
+      }
+    }
+  },
+  "input": "你好 Gemma!",
+  "encode_equal": true,
+  "decode_input": "2,144626,147224,236888",
+  "decode_equal": true,
+  "native_decode": {
+    "skip_special_tokens": null,
+    "decoder": "sentencepiece_native",
+    "token_count": 4,
+    "text": "你好 Gemma!",
+    "output_bytes": 13,
+    "memory_kib": {
+      "before_load": 3628,
+      "after_load": 56444,
+      "after_first_decode": 56448,
+      "after_repeated_decode": 56448,
+      "peak_rss": 56448
+    },
+    "timing": {
+      "load_ms": 124.323,
+      "first_decode_us": 16.2,
+      "repeat": 10000,
+      "mean_decode_us": 1.71096
+    }
+  },
+  "native_decode_equal": true
+}

@@ -1,22 +1,21 @@
 #pragma once
-#include <sentencepiece_processor.h>
-#include <map>
+#include <memory>
 #include <string>
 #include <string_view>
 #include <vector>
 
 namespace gemma {
-// Input is valid UTF-8, at most 256 bytes (excluding a terminating NUL).
-// Length-aware string_view also supports embedded NULs.
 class Tokenizer {
  public:
   explicit Tokenizer(const std::string& model_dir);
+  // Valid UTF-8, at most 256 bytes; embedded NULs are supported.
   std::vector<int> encode(std::string_view input, bool add_bos = true) const;
+  // Decode a complete sequence; no 256-byte limit. Unknown IDs throw out_of_range.
+  // Matches the pinned Hugging Face decoder, including malformed byte fallback.
+  std::string decode(const std::vector<int>& ids, bool skip_special_tokens = true) const;
   std::string piece(int id) const;
  private:
-  struct Node { std::map<unsigned char, size_t> next; int id = -1; };
-  sentencepiece::SentencePieceProcessor sp_;
-  std::vector<Node> trie_{1};
-  std::map<int, std::string> added_;
+  struct Model;
+  std::shared_ptr<const Model> model_;
 };
 }

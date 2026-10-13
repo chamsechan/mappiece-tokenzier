@@ -1,5 +1,6 @@
 #include "gemma_tokenizer.h"
 #include <unistd.h>
+#include <charconv>
 #include <chrono>
 #include <fstream>
 #include <iostream>
@@ -35,9 +36,34 @@ static std::string quote(const std::string& s) {
   }
   return out+'"';
 }
+static std::vector<int> parse_ids(std::string_view text) {
+  std::vector<int> ids;
+  auto whitespace = [](char c) { return c==' ' || c=='\t' || c=='\r' || c=='\n'; };
+  size_t pos = 0;
+  while (pos < text.size() && whitespace(text[pos])) ++pos;
+  while (pos < text.size()) {
+    int id = 0;
+    auto parsed = std::from_chars(text.data()+pos, text.data()+text.size(), id);
+    if (parsed.ec != std::errc{} || id < 0)
+      throw std::invalid_argument("--decode expects nonnegative integer IDs separated by commas or whitespace");
+    ids.push_back(id);
+    pos = static_cast<size_t>(parsed.ptr-text.data());
+    size_t end = pos;
+    while (pos < text.size() && whitespace(text[pos])) ++pos;
+    if (pos == text.size()) break;
+    if (text[pos] == ',') {
+      ++pos;
+      while (pos < text.size() && whitespace(text[pos])) ++pos;
+      if (pos == text.size()) throw std::invalid_argument("trailing comma in --decode IDs");
+    } else if (pos == end) throw std::invalid_argument("invalid separator in --decode IDs");
+  }
+  return ids;
+}
 int main(int argc, char** argv) {
   try {
     std::string dir="models", input; bool bos=true, supplied=false;
+    bool decoding=false, keep_special=false;
+    std::vector<int> decode_ids;
     int repeat=1;
     for (int i=1;i<argc;++i) {
       std::string arg=argv[i];
@@ -45,22 +71,49 @@ int main(int argc, char** argv) {
       if (arg=="--model-dir") dir=value();
       else if (arg=="--text") { input=value(); supplied=true; }
       else if (arg=="--no-bos") bos=false;
+      else if (arg=="--decode") {
+        if (decoding) throw std::invalid_argument("--decode specified more than once");
+        decoding=true;
+        decode_ids=parse_ids(value());
+      }
+      else if (arg=="--keep-special-tokens") keep_special=true;
       else if (arg=="--repeat") {
         auto v=value(); size_t end=0; repeat=std::stoi(v,&end);
         if (end!=v.size() || repeat<1 || repeat>1000000) throw std::invalid_argument("repeat must be 1..1000000");
       }
       else if (arg=="--help") {
         std::cout<<"Usage: gemma-tokenize [--model-dir models] [--text TEXT] [--no-bos] [--repeat N]\nWithout --text, reads up to 256 bytes from stdin until EOF, preserving newlines.\n";
+        std::cout<<"Decode: gemma-tokenize [--model-dir models] --decode '2,9259,236764,1902,236888' [--keep-special-tokens] [--repeat N]\nIDs may be comma- or whitespace-separated; --decode '' decodes an empty sequence.\n";
         return 0;
       } else throw std::invalid_argument("unknown argument: "+arg);
     }
-    if (!supplied) { char buffer[257]; std::cin.read(buffer,sizeof(buffer)); input.assign(buffer,static_cast<size_t>(std::cin.gcount())); }
+    if (decoding && (supplied || !bos)) throw std::invalid_argument("--decode cannot be combined with --text or --no-bos");
+    if (keep_special && !decoding) throw std::invalid_argument("--keep-special-tokens requires --decode");
+    if (!supplied && !decoding) { char buffer[257]; std::cin.read(buffer,sizeof(buffer)); input.assign(buffer,static_cast<size_t>(std::cin.gcount())); }
     if (input.size()>256) throw std::invalid_argument("input exceeds 256 bytes");
     long before=rss_kib();
     auto start=std::chrono::steady_clock::now();
     gemma::Tokenizer tokenizer(dir);
     double load_ms=std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-start).count();
     long loaded=rss_kib();
+    if (decoding) {
+      start=std::chrono::steady_clock::now();
+      auto text=tokenizer.decode(decode_ids,!keep_special);
+      double first_us=std::chrono::duration<double,std::micro>(std::chrono::steady_clock::now()-start).count();
+      long first=rss_kib();
+      start=std::chrono::steady_clock::now();
+      for (int i=0;i<repeat;++i) text=tokenizer.decode(decode_ids,!keep_special);
+      double mean_us=std::chrono::duration<double,std::micro>(std::chrono::steady_clock::now()-start).count()/repeat;
+      long after=rss_kib(), peak=peak_kib();
+      std::cout<<"{\n  \"skip_special_tokens\": "<<(!keep_special?"true":"false")
+               <<",\n  \"token_count\": "<<decode_ids.size()<<",\n  \"text\": "<<quote(text)
+               <<",\n  \"output_bytes\": "<<text.size()
+               <<",\n  \"memory_kib\": {\"before_load\": "<<before<<", \"after_load\": "<<loaded
+               <<", \"after_first_decode\": "<<first<<", \"after_repeated_decode\": "<<after<<", \"peak_rss\": "<<peak
+               <<"},\n  \"timing\": {\"load_ms\": "<<load_ms<<", \"first_decode_us\": "<<first_us
+               <<", \"repeat\": "<<repeat<<", \"mean_decode_us\": "<<mean_us<<"}\n}\n";
+      return 0;
+    }
     start=std::chrono::steady_clock::now();
     auto ids=tokenizer.encode(input,bos);
     double first_us=std::chrono::duration<double,std::micro>(std::chrono::steady_clock::now()-start).count();

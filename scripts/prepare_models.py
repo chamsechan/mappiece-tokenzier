@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Download pinned tokenizer-only assets and prepare the C++ added-token table."""
+"""Download pinned assets and compile the compact C++ runtime model."""
 import hashlib
 import json
 from pathlib import Path
@@ -37,8 +37,11 @@ def main():
             raise RuntimeError('Unsupported added-token matching rule')
         rows.append(f"{token['id']} {token['content'].encode('utf-8').hex()}\n")
     (DEST / 'added_tokens.hex').write_text(''.join(rows))
+    from compact_model import compile_model
+    compact = compile_model(DEST)
     (DEST / 'provenance.json').write_text(json.dumps({
         'repository': REPO, 'revision': REVISION, 'sha256': EXPECTED,
+        'compact': compact,
         'official_repository': 'google/gemma-3-270m-it',
         'official_revision_checked': 'ac82b4e820549b854eebf28ce6dedaf9fdfa17b3',
         'shared_tokenizer_model_git_blob': '14f810a829755bae3fafd6f97096dbd2eac556bd',
