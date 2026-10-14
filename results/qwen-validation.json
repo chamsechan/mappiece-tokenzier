@@ -1,0 +1,17 @@
+{
+  "quick": false,
+  "results": [
+    {
+      "model": "qwen3-0.6b",
+      "encode_requests": 1310578,
+      "piece_mappings": 151669,
+      "decode_requests": 454574
+    },
+    {
+      "model": "qwen3.5-0.8b",
+      "encode_requests": 1407483,
+      "piece_mappings": 248070,
+      "decode_requests": 647376
+    }
+  ]
+}

@@ -27,10 +27,13 @@ int main(int argc, char** argv) {
     for (int round = 0; round < 3; ++round) {
       gemma::Tokenizer t(argv[1]);
       after_load = memory("VmRSS");
-      for (int id = 0; id <= 262144; ++id) {
+      for (int id = 0; id < static_cast<int>(t.vocab_size()); ++id) {
         auto piece = t.piece(id);
         bytes += piece.size();
-        tokens += t.encode(piece, false).size();
+        if (piece.size() <= 256) tokens += t.encode(piece, false).size();
+        // Visit the decoder as well, including ByteLevel pieces that represent
+        // incomplete UTF-8 byte sequences when decoded on their own.
+        t.decode({id}, false);
       }
       after_sweep = memory("VmRSS");
       peak = std::max({peak, after_load, after_sweep, memory("VmHWM")});

@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Download pinned assets and compile the compact C++ runtime model."""
 import hashlib
+import argparse
 import json
 from pathlib import Path
 import urllib.request
@@ -14,7 +15,7 @@ EXPECTED = {
     'tokenizer.json': '55da1312bdf1d7d8fe8d9d1b3eed04086261149e6034e0ac3f8c633b67f5aac8',
 }
 
-def main():
+def prepare_gemma():
     DEST.mkdir(exist_ok=True)
     for name, sha in EXPECTED.items():
         path = DEST / name
@@ -48,6 +49,17 @@ def main():
         'note': 'tokenizer.model has the same LFS pointer Git object in both repositories. tokenizer.json is the ONNX conversion; it is not byte-identical to the gated official JSON.'
     }, indent=2)+'\n')
     print('Prepared models/added_tokens.hex (6415 entries).')
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--model', choices=['gemma3-270m', 'qwen3-0.6b', 'qwen3.5-0.8b', 'all'], default='gemma3-270m')
+    args = parser.parse_args()
+    if args.model in ('gemma3-270m', 'all'):
+        prepare_gemma()
+    if args.model != 'gemma3-270m':
+        from qwen_compact import MODELS, prepare
+        prepare(list(MODELS) if args.model == 'all' else [args.model], DEST)
+
 
 if __name__ == '__main__':
     main()

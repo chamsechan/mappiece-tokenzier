@@ -1,4 +1,4 @@
-#include "gemma_tokenizer.h"
+#include "compact_tokenizer.h"
 #include <unistd.h>
 #include <charconv>
 #include <chrono>
@@ -82,8 +82,8 @@ int main(int argc, char** argv) {
         if (end!=v.size() || repeat<1 || repeat>1000000) throw std::invalid_argument("repeat must be 1..1000000");
       }
       else if (arg=="--help") {
-        std::cout<<"Usage: gemma-tokenize [--model-dir models] [--text TEXT] [--no-bos] [--repeat N]\nWithout --text, reads up to 256 bytes from stdin until EOF, preserving newlines.\n";
-        std::cout<<"Decode: gemma-tokenize [--model-dir models] --decode '2,9259,236764,1902,236888' [--keep-special-tokens] [--repeat N]\nIDs may be comma- or whitespace-separated; --decode '' decodes an empty sequence.\n";
+        std::cout<<"Usage: compact-tokenize [--model-dir models] [--text TEXT] [--no-bos] [--repeat N]\nModel is detected from tokenizer.compact. Gemma adds BOS by default; Qwen adds no prefix.\nWithout --text, reads up to 256 bytes from stdin until EOF, preserving newlines.\n";
+        std::cout<<"Decode: compact-tokenize [--model-dir models] --decode IDS [--keep-special-tokens] [--repeat N]\nIDs may be comma- or whitespace-separated; --decode '' decodes an empty sequence.\n";
         return 0;
       } else throw std::invalid_argument("unknown argument: "+arg);
     }
@@ -93,7 +93,7 @@ int main(int argc, char** argv) {
     if (input.size()>256) throw std::invalid_argument("input exceeds 256 bytes");
     long before=rss_kib();
     auto start=std::chrono::steady_clock::now();
-    gemma::Tokenizer tokenizer(dir);
+    compact::Tokenizer tokenizer(dir);
     double load_ms=std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-start).count();
     long loaded=rss_kib();
     if (decoding) {
@@ -105,7 +105,7 @@ int main(int argc, char** argv) {
       for (int i=0;i<repeat;++i) text=tokenizer.decode(decode_ids,!keep_special);
       double mean_us=std::chrono::duration<double,std::micro>(std::chrono::steady_clock::now()-start).count()/repeat;
       long after=rss_kib(), peak=peak_kib();
-      std::cout<<"{\n  \"skip_special_tokens\": "<<(!keep_special?"true":"false")
+      std::cout<<"{\n  \"model\": "<<quote(tokenizer.model_name())<<",\n  \"skip_special_tokens\": "<<(!keep_special?"true":"false")
                <<",\n  \"token_count\": "<<decode_ids.size()<<",\n  \"text\": "<<quote(text)
                <<",\n  \"output_bytes\": "<<text.size()
                <<",\n  \"memory_kib\": {\"before_load\": "<<before<<", \"after_load\": "<<loaded
@@ -122,7 +122,8 @@ int main(int argc, char** argv) {
     for (int i=0;i<repeat;++i) ids=tokenizer.encode(input,bos);
     double mean_us=std::chrono::duration<double,std::micro>(std::chrono::steady_clock::now()-start).count()/repeat;
     long after=rss_kib(), peak=peak_kib();
-    std::cout<<"{\n  \"input_bytes\": "<<input.size()<<",\n  \"add_bos\": "<<(bos?"true":"false")<<",\n  \"token_count\": "<<ids.size()<<",\n  \"ids\": [";
+    bool effective_bos=bos && std::string_view(tokenizer.model_name())=="gemma3-270m";
+    std::cout<<"{\n  \"model\": "<<quote(tokenizer.model_name())<<",\n  \"input_bytes\": "<<input.size()<<",\n  \"add_bos\": "<<(effective_bos?"true":"false")<<",\n  \"token_count\": "<<ids.size()<<",\n  \"ids\": [";
     for (size_t i=0;i<ids.size();++i) std::cout<<(i?", ":"")<<ids[i];
     std::cout<<"],\n  \"tokens\": [";
     for (size_t i=0;i<ids.size();++i) std::cout<<(i?", ":"")<<quote(tokenizer.piece(ids[i]));

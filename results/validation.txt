@@ -69,3 +69,41 @@ PASS: compact file unchanged: 7084406 bytes,
 Documentation: English draft prepared using STE writing rules, then translated to Chinese;
       draft sentence-length screen passed; no formal STE certification is claimed
 Demo measurements: results/demo-comparison.json and results/demo-native-difference.json
+
+Three-model extension (Gemma + Qwen3-0.6B + Qwen3.5-0.8B):
+PASS: Release build and production-only build without reference/test dependencies
+PASS: model-neutral compact_tokenizer.h API and compact_tokenizer CMake target;
+      all three models loaded independently, copied instance lifetime, NUL encode/decode
+PASS: source revisions/hashes pinned; deterministic model regeneration;
+      Gemma compact v1 remains byte-identical
+      Qwen3: 5568228 bytes, SHA-256 a26acd247338fc56511fbc65a4d4a7ad3ffd5f8689208146254d69ed23d3860f
+      Qwen3.5: 7975308 bytes, SHA-256 76f32b21fe19e530d51e6aa701c13adf642b09413a42c12b60efa739b6dc6f6f
+      Unicode tables: 69952 bytes, SHA-256 303cec58edbc70d606950757d19688c393e917c384e6d0cd369ec7f00cb921c4
+PASS: Qwen3 full HF differential: 1310578 encode requests, 151669 piece mappings,
+      454574 decode requests (counts include 6 invalid encode / 10 invalid decode requests)
+PASS: Qwen3.5 full HF differential: 1407483 encode requests, 248070 piece mappings,
+      647376 decode requests (counts include 6 invalid encode / 10 invalid decode requests)
+      Includes every Unicode scalar, Unicode property boundaries in context,
+      canonical decompositions, all vocabulary pieces, every two-byte decode pair,
+      deterministic random inputs, special tokens and malformed UTF-8 decode cases
+PASS: both Qwen profiles under ASan/UBSan with leak detection and halt-on-error:
+      33811 encode requests, 282 piece mappings, 2704 decode requests per profile;
+      no sanitizer errors
+PASS: 40 missing/corrupt Qwen model cases per profile, Release and sanitizer builds;
+      compact-only deployment; no ICU/regex/Python/SentencePiece/Protobuf runtime linkage
+PASS: Qwen JSON-only independent HF reference and comparison demo;
+      empty encode/decode, special-token flags, byte decoding, reference labeling,
+      and Gemma-only native-mode rejection
+PASS: Gemma regression: 14066 valid encodes, 7 invalid inputs, 16016 valid decodes,
+      12 invalid-ID errors, 24 corrupt files and independent original demo checks
+PASS: five-round Qwen benchmarks, 10000 encodes per sample/round, three 256-byte samples;
+      all sample IDs match official HF; peak RSS below 15 MiB including vocabulary sweep
+      Qwen3: CLI maximum 8564 KiB; three-round vocabulary sweep 8608 KiB
+      Qwen3.5: CLI maximum 10916 KiB; three-round vocabulary sweep 10960 KiB
+      HF reference RSS includes Python/Rust baseline; load RSS increments also recorded
+PASS: current three-backend Gemma vocabulary sweep (encode + decode): peak 10300 KiB;
+      this is a new build/workload, distinct from the historical 10032 KiB CLI result
+PASS: Chinese multi-model docs, local links, XML SVG and visual figure inspection;
+      English draft sentence-length screen passed (no formal STE certification claim)
+Reports: results/qwen-validation.json, results/qwen-sanitizer-validation.json,
+         results/qwen-benchmark.json, results/gemma-multi-backend-runtime.json

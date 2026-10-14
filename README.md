@@ -1,9 +1,83 @@
-# Gemma 3 270M 分词器：使用、对比与内存优化
+# Gemma / Qwen 紧凑分词器：使用、对比与内存优化
 
 本项目把 UTF-8 文本编码为 token ID，也把 token ID 序列解码为文本。
 项目使用 C++17，不加载神经网络权重。
 
-项目保留两套独立实现。默认程序使用优化版。原版路径作为独立 demo，供结果和资源占用对比。
+项目现已支持 **Gemma 3 270M、Qwen3-0.6B 和 Qwen3.5-0.8B**。
+优化版保持各模型原有 token ID，并提供统一的编码和解码接口。
+运行时根据紧凑模型文件自动选择后端，只加载所选模型。
+
+## 三个模型的统一入口
+
+| 项目 | Gemma 3 270M | Qwen3-0.6B | Qwen3.5-0.8B |
+|---|---|---|---|
+| 模型目录 | `models` | `models/qwen3-0.6b` | `models/qwen3.5-0.8b` |
+| 基础 / 总 token 数 | 262,144 / 262,145 | 151,643 / 151,669 | 248,044 / 248,070 |
+| 算法 | SentencePiece BPE | ByteLevel BPE | ByteLevel BPE |
+| Unicode 归一化 | Identity | NFC | NFC |
+| 合并依据 | 原始 float32 分数 | 151,387 条合并规则 | 247,587 条合并规则 |
+| 紧凑文件大小 | 6.756 MiB | 5.310 MiB | 7.606 MiB |
+| 当前三轮词表遍历峰值 RSS | 10.06 MiB | 8.41 MiB | 10.70 MiB |
+| 默认自动添加 BOS | 是 | 否 | 否 |
+| 运行时第三方分词库 | 无 | 无 | 无 |
+
+三个模型的生产程序都只需要 C++ 系统运行库和 Linux 系统接口。
+Qwen 的 Unicode 表在离线阶段生成；运行时不依赖 ICU 或正则库。
+编码输入仍限制为 256 字节的有效 UTF-8。
+Qwen3.5 支持文本分词和特殊 token，不包含图像、视频预处理。
+
+已有 `.venv` 环境时，按以下步骤准备并构建：
+
+1. 安装离线准备依赖。
+
+   ```bash
+   .venv/bin/pip install -r requirements-dev.txt
+   ```
+
+2. 准备三个模型。
+
+   ```bash
+   .venv/bin/python scripts/prepare_models.py --model all
+   ```
+
+3. 配置生产构建。
+
+   ```bash
+   cmake -S . -B build-production -DCMAKE_BUILD_TYPE=Release \
+     -DBUILD_TESTING=OFF -DBUILD_REFERENCE_TOKENIZER=OFF
+   ```
+
+4. 编译程序。
+
+   ```bash
+   cmake --build build-production -j2
+   ```
+
+使用相同程序，通过模型目录选择实现：
+
+```bash
+./build-production/compact-tokenize --model-dir models --text '你好，世界！'
+./build-production/compact-tokenize --model-dir models/qwen3-0.6b --text '你好，世界！'
+./build-production/compact-tokenize --model-dir models/qwen3.5-0.8b --text '你好，世界！'
+```
+
+只准备单个模型时，将 `all` 替换为 `gemma3-270m`、`qwen3-0.6b` 或 `qwen3.5-0.8b`。
+旧的 Gemma 文件、`gemma::Tokenizer` 接口和 `gemma-tokenize` 程序继续可用。
+新的 C++ 调用可使用 `compact_tokenizer.h` 中的 `compact::Tokenizer`，并链接 `compact_tokenizer` 目标。
+
+完整步骤、Qwen 优化过程、测量口径和测试结果见 [三模型使用指南](docs/multi-model.zh.md)。
+Qwen 文件布局见 [Qwen 紧凑格式](docs/qwen-compact-format.md)。
+
+![三个模型的紧凑文件与进程内存](docs/images/three-model-memory.svg)
+
+图中数据来自当前三模型构建，包含加载校验与完整词表访问。
+Gemma 当前构建增加了后端分发代码和解码遍历，测得峰值约 10.06 MiB。
+下文的约 9.80 MiB 是扩展前的历史构建结果。
+长序列解码仍会随输出长度增加内存。
+
+以下第 1–14 节保留 **Gemma 路径的详细说明与历史测量**。
+其中的特殊 ID、解码规则和 SentencePiece 对比数据只适用于 Gemma。
+Gemma 保留两套独立实现。默认程序使用优化版。原版路径作为独立 demo，供结果和资源占用对比。
 
 | 项目 | 优化版 | 原版路径 |
 |---|---|---|

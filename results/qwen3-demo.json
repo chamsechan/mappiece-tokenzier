@@ -1,0 +1,113 @@
+{
+  "platform": "Linux-7.0.0-1012-oracle-aarch64-with-glibc2.39",
+  "repeat": 100,
+  "reference_kind": "huggingface_tokenizers_python",
+  "model_dir": "/home/ubuntu/project/gemma-270m-tokenizer/models/qwen3-0.6b",
+  "encode": {
+    "compact": {
+      "model": "qwen3-0.6b",
+      "input_bytes": 11,
+      "add_bos": false,
+      "token_count": 3,
+      "ids": [
+        108386,
+        3958,
+        0
+      ],
+      "tokens": [
+        "ä½łå¥½",
+        "ĠÃ©",
+        "!"
+      ],
+      "memory_kib": {
+        "before_load": 3108,
+        "after_load": 8552,
+        "after_first_encode": 8556,
+        "after_repeated_encode": 8556,
+        "peak_rss": 8556
+      },
+      "timing": {
+        "load_ms": 23.8434,
+        "first_encode_us": 5.72,
+        "repeat": 100,
+        "mean_encode_us": 0.98401
+      }
+    },
+    "reference": {
+      "implementation": "huggingface_tokenizers_python",
+      "memory_kib": {
+        "before_import": 11056,
+        "before_load": 16568,
+        "after_load": 100352,
+        "after_first_encode": 100672,
+        "after_repeated_encode": 100672,
+        "peak_rss": 144068
+      },
+      "timing": {
+        "load_ms": 399.67788802459836,
+        "first_encode_us": 191.84197299182415,
+        "repeat": 100,
+        "mean_encode_us": 10.057289618998766
+      },
+      "input_bytes": 11,
+      "ids": [
+        108386,
+        3958,
+        0
+      ],
+      "tokens": [
+        "ä½łå¥½",
+        "ĠÃ©",
+        "!"
+      ],
+      "token_count": 3
+    }
+  },
+  "decode": {
+    "compact": {
+      "model": "qwen3-0.6b",
+      "skip_special_tokens": true,
+      "token_count": 3,
+      "text": "你好 é!",
+      "output_bytes": 10,
+      "memory_kib": {
+        "before_load": 2984,
+        "after_load": 8492,
+        "after_first_decode": 8492,
+        "after_repeated_decode": 8492,
+        "peak_rss": 8492
+      },
+      "timing": {
+        "load_ms": 24.8713,
+        "first_decode_us": 1.32,
+        "repeat": 100,
+        "mean_decode_us": 0.1044
+      }
+    },
+    "reference": {
+      "implementation": "huggingface_tokenizers_python",
+      "memory_kib": {
+        "before_import": 11064,
+        "before_load": 16572,
+        "after_load": 100352,
+        "after_first_decode": 100544,
+        "after_repeated_decode": 100544,
+        "peak_rss": 144068
+      },
+      "timing": {
+        "load_ms": 395.78881097259,
+        "first_decode_us": 42.40096313878894,
+        "repeat": 100,
+        "mean_decode_us": 1.2392096687108278
+      },
+      "text": "你好 é!",
+      "output_bytes": 10,
+      "token_count": 3,
+      "skip_special_tokens": true
+    }
+  },
+  "input": "你好 é!",
+  "encode_equal": true,
+  "decode_input": "108386,3958,0",
+  "decode_equal": true
+}

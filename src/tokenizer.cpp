@@ -1,10 +1,12 @@
 #include "gemma_tokenizer.h"
+#include "qwen_tokenizer.h"
 #include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstdint>
 #include <cstring>
 #include <fcntl.h>
+#include <fstream>
 #include <stdexcept>
 #include <sys/mman.h>
 #include <sys/stat.h>
@@ -276,8 +278,18 @@ struct Tokenizer::Model {
   }
 };
 
-Tokenizer::Tokenizer(const std::string& dir) : model_(std::make_shared<Model>(dir)) {}
+Tokenizer::Tokenizer(const std::string& dir) {
+  std::ifstream file(dir + "/tokenizer.compact", std::ios::binary);
+  char magic[8]{};
+  file.read(magic, sizeof(magic));
+  if (file.gcount() == 8 && std::memcmp(magic, "QWTOK\r\n\0", 8) == 0)
+    qwen_ = std::make_shared<qwen::Tokenizer>(dir);
+  else model_ = std::make_shared<Model>(dir);
+}
+const char* Tokenizer::model_name() const { return qwen_ ? qwen_->model_name() : "gemma3-270m"; }
+size_t Tokenizer::vocab_size() const { return qwen_ ? qwen_->vocab_size() : kCount; }
 std::vector<int> Tokenizer::encode(std::string_view input, bool add_bos) const {
+  if (qwen_) return qwen_->encode(input);
   if (input.size() > 256) throw std::invalid_argument("input exceeds 256 bytes");
   check_utf8(input);
   std::vector<int> ids;
@@ -298,10 +310,12 @@ std::vector<int> Tokenizer::encode(std::string_view input, bool add_bos) const {
   return ids;
 }
 std::string Tokenizer::piece(int id) const {
+  if (qwen_) return qwen_->piece(id);
   if (id < 0 || id >= static_cast<int>(kCount)) throw std::out_of_range("invalid token ID");
   return std::string(model_->piece(static_cast<uint32_t>(id)));
 }
 std::string Tokenizer::decode(const std::vector<int>& ids, bool skip_special_tokens) const {
+  if (qwen_) return qwen_->decode(ids, skip_special_tokens);
   std::string output;
   // Stage byte runs directly in the output; no second vocabulary or byte buffer.
   size_t byte_start = 0, byte_count = 0;

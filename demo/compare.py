@@ -1,9 +1,13 @@
 #!/usr/bin/env python3
-"""Run independent compact/reference processes with identical encode/decode inputs."""
+"""Compare independent compact/reference processes with identical encode/decode inputs.
+
+Gemma uses the original SentencePiece C++ demo. Qwen uses official HF Python/Rust.
+"""
 import argparse
 import json
 import platform
 import subprocess
+import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -26,16 +30,24 @@ def main():
         parser.error('--repeat must be 1..1000000')
     if args.decode is not None and args.no_bos:
         parser.error('--no-bos applies to text encoding only')
-    executables = {'compact': args.build_dir / 'gemma-tokenize',
-                   'reference': args.build_dir / 'gemma-tokenize-reference'}
-    for exe in executables.values():
+    with (args.model_dir / 'tokenizer.compact').open('rb') as model:
+        qwen = model.read(8) == b'QWTOK\r\n\0'
+    if qwen and args.include_native:
+        parser.error('--include-native is only available for Gemma SentencePiece')
+    python = ROOT / '.venv/bin/python'
+    commands = {'compact': [str((args.build_dir / 'gemma-tokenize').resolve())],
+                'reference': ([str(python if python.exists() else Path(sys.executable)), str(ROOT / 'demo/hf_reference.py')]
+                              if qwen else [str((args.build_dir / 'gemma-tokenize-reference').resolve())])}
+    for command in commands.values():
+        exe = Path(command[0])
         if not exe.is_file():
             parser.error(f'Missing {exe}; build with -DBUILD_REFERENCE_TOKENIZER=ON')
     report = {'platform': platform.platform(), 'repeat': args.repeat,
+              'reference_kind': 'huggingface_tokenizers_python' if qwen else 'sentencepiece_cpp',
               'model_dir': str(args.model_dir.resolve()), 'encode': {}, 'decode': {}}
 
     def run(engine, flags, stdin=None, allow_failure=False):
-        command = [str(executables[engine].resolve()), '--model-dir', str(args.model_dir.resolve()),
+        command = [*commands[engine], '--model-dir', str(args.model_dir.resolve()),
                    '--repeat', str(args.repeat), *flags]
         result = subprocess.run(command, input=stdin, capture_output=True)
         if result.returncode:
@@ -48,7 +60,7 @@ def main():
     if args.decode is None:
         text = args.text if args.text is not None else '你好 Gemma!'
         report['input'] = text
-        for engine in executables:
+        for engine in commands:
             report['encode'][engine] = run(engine, ['--no-bos'] if args.no_bos else [], text.encode())
         report['encode_equal'] = report['encode']['compact']['ids'] == report['encode']['reference']['ids']
         # Identical IDs are sent to BOTH decoders, even if the encoders disagree.
@@ -61,7 +73,7 @@ def main():
     flags = ['--decode', wire_ids]
     if args.keep_special_tokens:
         flags.append('--keep-special-tokens')
-    for engine in executables:
+    for engine in commands:
         report['decode'][engine] = run(engine, flags)
     report['decode_equal'] = report['decode']['compact']['text'] == report['decode']['reference']['text']
     if args.include_native:
@@ -69,7 +81,11 @@ def main():
         native = report['native_decode']
         report['native_decode_equal'] = (native['text'] == report['decode']['compact']['text']) if 'text' in native else None
 
-    print('Independent C++ processes; RSS includes each loaded model. Python memory is excluded.')
+    if qwen:
+        print('Independent processes: compact C++ vs official HF Python/Rust. HF RSS includes its Python/runtime baseline.')
+        print('HF timings include Python binding/ID conversion overhead; they are not pure Rust kernel timings.')
+    else:
+        print('Independent C++ processes; RSS includes each loaded model. Python memory is excluded.')
     print(f"{'Operation / implementation':<34} {'Load ms':>10} {'Mean us':>12} {'Loaded MiB':>12} {'Peak MiB':>10}")
 
     def row(label, operation, data):
@@ -85,6 +101,11 @@ def main():
             row(f'{operation} / {engine}', operation, data)
     if args.include_native:
         row('decode / SentencePiece native', 'decode', report['native_decode'])
+    if qwen:
+        for engine in commands:
+            measurement = report['encode'].get(engine, report['decode'][engine])
+            memory = measurement['memory_kib']
+            print(f"{engine} load RSS increase: {(memory['after_load']-memory['before_load'])/1024:.2f} MiB")
     if report['encode_equal'] is not None:
         print('Encode IDs equal:', report['encode_equal'])
         print('IDs:', report['encode']['compact']['ids'])
