@@ -1,0 +1,30 @@
+name: Tokenizer checks
+
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  linux:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Build the C++ runtime and test drivers
+        run: |
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=ON
+          cmake --build build --parallel 2
+      - name: Prepare pinned tokenizer assets
+        run: |
+          python -m pip install -r requirements-dev.txt
+          python scripts/prepare_models.py --model all
+      - name: Compare all three models with their references
+        run: |
+          python tests/compare.py
+          python tests/decode_compare.py --quick
+          python tests/qwen_compare.py --quick
+      - name: Check the README example
+        run: python demo/trace_bpe.py bandana

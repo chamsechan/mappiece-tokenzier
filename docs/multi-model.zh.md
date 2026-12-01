@@ -173,7 +173,7 @@ int main() {
 ```
 
 ```cmake
-add_subdirectory(third_party/gemma-tokenizer)
+add_subdirectory(third_party/mappiece-tokenizer)
 add_executable(my_app main.cpp)
 target_compile_features(my_app PRIVATE cxx_std_17)
 target_link_libraries(my_app PRIVATE compact_tokenizer)
@@ -272,9 +272,9 @@ Gemma 当前构建的遍历结果另见 [Gemma 运行时记录](../results/gemma
 ![三个模型的文件与进程内存](images/three-model-memory.svg)
 
 图中的进程峰值均来自三轮完整词表编码、解码和实例销毁。
-Gemma 在当前构建中为 10.06 MiB；主 README 后续章节的 9.80 MiB 是旧构建的历史结果。
+Gemma 在当前构建中为 10.06 MiB；[Gemma 指南](gemma-guide.zh.md)的 9.80 MiB 是旧构建的历史结果。
 
-重建此图时，先安装主 README 所列的绘图依赖，再执行：
+重建此图时，先安装[Gemma 指南第 14 节](gemma-guide.zh.md)所列的绘图依赖，再执行：
 
 ```bash
 .venv/bin/python scripts/render_multimodel_docs.py
@@ -311,7 +311,7 @@ python3 tests/qwen_demo.py
 两个模型还分别通过了 40 类缺失或损坏文件检查。
 报告见 [完整对照记录](../results/qwen-validation.json)。
 
-运行 ASan/UBSan 时，先按主 README 的检测器配置构建 `build-sanitize`，再执行：
+运行 ASan/UBSan 时，先按[Gemma 指南第 11 节](gemma-guide.zh.md)的检测器配置构建 `build-sanitize`，再执行：
 
 ```bash
 ASAN_OPTIONS=detect_leaks=1:halt_on_error=1 UBSAN_OPTIONS=halt_on_error=1 \
