@@ -51,13 +51,13 @@ python3 -m venv .venv
 
 ## 支持范围与内存占用
 
-| 模型 | 准备参数 `--model` | 运行参数 `--model-dir` | 磁盘文件 | 进程峰值 RSS |
-|---|---|---|---:|---:|
-| Gemma 3 270M | `gemma3-270m` | `models` | 6.76 MiB | 10.06 MiB |
-| Qwen3-0.6B | `qwen3-0.6b` | `models/qwen3-0.6b` | 5.31 MiB | 8.41 MiB |
-| Qwen3.5-0.8B | `qwen3.5-0.8b` | `models/qwen3.5-0.8b` | 7.61 MiB | 10.70 MiB |
+| 模型 | 准备参数 `--model` | 运行参数 `--model-dir` | 磁盘文件 | MapPiece 峰值 RSS | 原分词器峰值 RSS |
+|---|---|---|---:|---:|---|
+| Gemma 3 270M | `gemma3-270m` | `models` | 6.76 MiB | 10.06 MiB | 55.16 MiB（SentencePiece C++） |
+| Qwen3-0.6B | `qwen3-0.6b` | `models/qwen3-0.6b` | 5.31 MiB | 8.41 MiB | 140.71 MiB（HF Python/Rust） |
+| Qwen3.5-0.8B | `qwen3.5-0.8b` | `models/qwen3.5-0.8b` | 7.61 MiB | 10.70 MiB | 133.39 MiB（HF Python/Rust） |
 
-测量采用 Linux aarch64 Release 构建，覆盖加载校验和三轮完整词表遍历。驻留的文件映射页计入进程 RSS。[测量方法与原始记录](docs/multi-model.zh.md)
+测量均在 Linux aarch64 上完成。MapPiece 采用 Release 构建，覆盖加载校验和三轮完整词表遍历，驻留的文件映射页计入进程 RSS。原分词器取五轮 256 字节编码基准的进程峰值 RSS：Gemma 为 SentencePiece C++ 0.2.0（加载后 55.12 MiB）；Qwen 为 Python 调用官方 HF `tokenizers` 0.23.3，包含 Python/Rust 运行时（加载后分别为 98.00 MiB、121.22 MiB，加载增量分别为 81.82 MiB、105.04 MiB）。[三模型测量记录](docs/multi-model.zh.md) · [Gemma 基准](docs/gemma-guide.zh.md)
 
 - 编码输入为最多 **256 字节**的有效 UTF-8。解码接受完整 ID 序列，无此长度限制。
 - Gemma 默认添加 BOS。Qwen 执行 NFC 归一化，默认不添加 BOS。解码默认过滤特殊 token。
